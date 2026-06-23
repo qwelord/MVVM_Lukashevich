@@ -1,5 +1,8 @@
 package com.example.mvvm_lukashevich.viewmodels;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
@@ -7,7 +10,9 @@ import androidx.lifecycle.ViewModel;
 import com.example.mvvm_lukashevich.datas.apis.WeatherApi;
 import com.example.mvvm_lukashevich.datas.apis.WeatherResponse;
 import com.example.mvvm_lukashevich.datas.callbacks.MyResponseCallback;
+import com.example.mvvm_lukashevich.datas.databases.WeatherContext;
 import com.example.mvvm_lukashevich.domains.models.Day;
+import com.example.mvvm_lukashevich.presentations.utils.DataNotifier;
 import com.google.gson.GsonBuilder;
 
 import java.time.LocalDate;
@@ -19,16 +24,34 @@ import java.util.Locale;
 import java.util.Map;
 
 public class DayViewModel extends ViewModel {
-    private MutableLiveData<List<Day>> days = new MutableLiveData<>();
-    public LiveData<List<Day>> getDays() { return days; }
+    private MutableLiveData<List<Day>> _days = new MutableLiveData<>();
+    public LiveData<List<Day>> days = _days;
 
-    private MutableLiveData<String> nowTemp = new MutableLiveData<>();
-    public LiveData<String> getNowTemp() { return nowTemp; }
+    private MutableLiveData<String> _nowTemp = new MutableLiveData<>();
+    public LiveData<String> nowTemp = _nowTemp;
 
-    private MutableLiveData<String> condition = new MutableLiveData<>();
-    public LiveData<String> getCondition() { return condition; }
+    private MutableLiveData<String> _condition = new MutableLiveData<>();
+    public LiveData<String> condition = _condition;
 
     private WeatherResponse fullResponse;
+
+    public DayViewModel() {
+        loadDays();
+        DataNotifier.getInstance().subscribe(() -> loadDays());
+    }
+
+    public void loadDays() {
+        new Thread(() -> {
+            List<Day> days = WeatherContext.allDays();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                _days.setValue(days);
+                if (!days.isEmpty()) {
+                    _nowTemp.setValue(days.get(0).temp + "°");
+                    _condition.setValue(days.get(0).condition);
+                }
+            });
+        }).start();
+    }
 
     public void loadWeather(double lat, double lon) {
         WeatherApi weatherApi = new WeatherApi(lat, lon, new MyResponseCallback() {
@@ -39,7 +62,7 @@ public class DayViewModel extends ViewModel {
 
             @Override
             public void onError(String error) {
-                condition.setValue("Ошибка: " + error);
+                _condition.setValue("Ошибка: " + error);
             }
         });
         weatherApi.execute();
@@ -61,11 +84,12 @@ public class DayViewModel extends ViewModel {
             }
         }
 
-        days.setValue(daysList);
+        WeatherContext.Save(daysList);
+        DataNotifier.getInstance().notifyUpdate();
 
         if (fullResponse.getFact() != null) {
-            nowTemp.setValue(fullResponse.getFact().getTemperature() + "°");
-            condition.setValue(fullResponse.getFact().getCondition());
+            _nowTemp.setValue(fullResponse.getFact().getTemperature() + "°");
+            _condition.setValue(fullResponse.getFact().getCondition());
         }
     }
 

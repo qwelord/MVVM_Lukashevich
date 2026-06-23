@@ -11,12 +11,19 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.databinding.DataBindingUtil;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 import com.example.mvvm_lukashevich.R;
+import com.example.mvvm_lukashevich.datas.databases.DbContext;
+import com.example.mvvm_lukashevich.datas.databases.WeatherContext;
+import com.example.mvvm_lukashevich.datas.workers.WeatherWorker;
 import com.example.mvvm_lukashevich.databinding.ActivityMainBinding;
 import com.example.mvvm_lukashevich.viewmodels.DayViewModel;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationServices;
+
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends AppCompatActivity {
     private static final int LOCATION_PERMISSION_REQUEST = 100;
@@ -24,18 +31,47 @@ public class MainActivity extends AppCompatActivity {
     private DayViewModel viewModel;
     private DayAdapter adapter;
     private FusedLocationProviderClient fusedLocationClient;
+    private DbContext dbContext;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        dbContext = new DbContext(this);
+
         binding = DataBindingUtil.setContentView(this, R.layout.activity_main);
         viewModel = new ViewModelProvider(this).get(DayViewModel.class);
         binding.setViewModel(viewModel);
         binding.setLifecycleOwner(this);
         setupRecyclerView();
 
+        if (WeatherContext.allDays().isEmpty()) {
+            onStartWorkerNow();
+        }
+
+        onStartWorker();
+
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         checkLocationPermission();
+    }
+
+    private void onStartWorkerNow() {
+        androidx.work.OneTimeWorkRequest workRequest =
+                new androidx.work.OneTimeWorkRequest.Builder(WeatherWorker.class)
+                        .build();
+        WorkManager.getInstance(this).enqueue(workRequest);
+    }
+
+    private void onStartWorker() {
+        PeriodicWorkRequest workRequest =
+                new PeriodicWorkRequest.Builder(WeatherWorker.class, 15, TimeUnit.MINUTES)
+                        .setFlexTime(30, TimeUnit.SECONDS)
+                        .build();
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "WeatherWorker",
+                androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+                workRequest
+        );
     }
 
     private void checkLocationPermission() {
@@ -91,7 +127,7 @@ public class MainActivity extends AppCompatActivity {
             adapter = (DayAdapter) binding.recyclerView.getAdapter();
         }
 
-        viewModel.getDays().observe(this, days -> {
+        viewModel.days.observe(this, days -> {
             if (days != null) {
                 adapter.setDays(days);
             } else {
