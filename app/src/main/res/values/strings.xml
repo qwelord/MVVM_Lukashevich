@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">MVVM_Lukashevich</string>
+    <string name="app_name">mvvm_lukashevich</string>
+    <string name="datepicker">9</string>
+    <string name="weather_icon">Weather icon</string>
 </resources>

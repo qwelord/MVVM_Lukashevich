@@ -20,22 +20,18 @@ import java.util.Map;
 
 public class DayViewModel extends ViewModel {
     private MutableLiveData<List<Day>> days = new MutableLiveData<>();
-    public LiveData<List<Day>> getDays() {
-        return days;
-    }
+    public LiveData<List<Day>> getDays() { return days; }
 
     private MutableLiveData<String> nowTemp = new MutableLiveData<>();
-    public LiveData<String> getNowTemp() {
-        return nowTemp;
-    }
+    public LiveData<String> getNowTemp() { return nowTemp; }
 
     private MutableLiveData<String> condition = new MutableLiveData<>();
-    public LiveData<String> getCondition() {
-        return condition;
-    }
+    public LiveData<String> getCondition() { return condition; }
 
-    public DayViewModel() {
-        WeatherApi weatherApi = new WeatherApi(58, 56, new MyResponseCallback() {
+    private WeatherResponse fullResponse;
+
+    public void loadWeather(double lat, double lon) {
+        WeatherApi weatherApi = new WeatherApi(lat, lon, new MyResponseCallback() {
             @Override
             public void onComplete(String result) {
                 parseWeatherResponse(result);
@@ -50,25 +46,26 @@ public class DayViewModel extends ViewModel {
     }
 
     private void parseWeatherResponse(String result) {
+        fullResponse = new GsonBuilder().create().fromJson(result, WeatherResponse.class);
         List<Day> daysList = new ArrayList<>();
-        WeatherResponse weatherResponse = new GsonBuilder().create().fromJson(result, WeatherResponse.class);
 
-        if (weatherResponse.getForecasts() != null) {
-            for (WeatherResponse.Forecast forecast : weatherResponse.getForecasts()) {
+        if (fullResponse.getForecasts() != null) {
+            for (WeatherResponse.Forecast forecast : fullResponse.getForecasts()) {
                 if (forecast.getHours() == null || forecast.getHours().isEmpty()) continue;
                 Integer avgTemp = calculateAverageTemp(forecast.getHours());
                 String nameDay = getDayOfWeek(forecast.getDate());
                 String dayCondition = getDayCondition(forecast.getHours());
                 Day day = new Day(nameDay, avgTemp, dayCondition);
+                day.setForecast(forecast);
                 daysList.add(day);
             }
         }
 
         days.setValue(daysList);
 
-        if (weatherResponse.getFact() != null) {
-            nowTemp.setValue(weatherResponse.getFact().getTemperature() + "°");
-            condition.setValue(weatherResponse.getFact().getCondition());
+        if (fullResponse.getFact() != null) {
+            nowTemp.setValue(fullResponse.getFact().getTemperature() + "°");
+            condition.setValue(fullResponse.getFact().getCondition());
         }
     }
 

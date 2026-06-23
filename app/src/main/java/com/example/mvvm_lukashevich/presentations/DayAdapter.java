@@ -15,7 +15,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DayAdapter extends RecyclerView.Adapter<DayAdapter.DayViewHolder> {
-    public List<Day> days = new ArrayList<>();
+    private List<Day> days = new ArrayList<>();
+    private OnDayClickListener listener;
+    private static List<Day> cachedDays = new ArrayList<>();
+
+    public interface OnDayClickListener {
+        void onDayClick(Day day);
+    }
+
+    public DayAdapter(OnDayClickListener listener) {
+        this.listener = listener;
+    }
 
     @NonNull
     @Override
@@ -33,6 +43,9 @@ public class DayAdapter extends RecyclerView.Adapter<DayAdapter.DayViewHolder> {
     public void onBindViewHolder(@NonNull DayViewHolder holder, int position) {
         Day day = days.get(position);
         holder.bind(day);
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) listener.onDayClick(day);
+        });
     }
 
     @Override
@@ -45,8 +58,13 @@ public class DayAdapter extends RecyclerView.Adapter<DayAdapter.DayViewHolder> {
             this.days = new ArrayList<>();
         } else {
             this.days = days;
+            cachedDays = new ArrayList<>(days);
         }
         notifyDataSetChanged();
+    }
+
+    public static List<Day> getCachedDays() {
+        return cachedDays;
     }
 
     static class DayViewHolder extends RecyclerView.ViewHolder {
