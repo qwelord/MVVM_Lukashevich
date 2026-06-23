@@ -1,7 +1,10 @@
 package com.example.mvvm_lukashevich.presentations;
 
 import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -11,6 +14,8 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.databinding.DataBindingUtil;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
@@ -27,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends AppCompatActivity {
     private static final int LOCATION_PERMISSION_REQUEST = 100;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 101;
     private ActivityMainBinding binding;
     private DayViewModel viewModel;
     private DayAdapter adapter;
@@ -53,11 +59,39 @@ public class MainActivity extends AppCompatActivity {
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         checkLocationPermission();
+        checkNotificationPermission();
+        createNotificationChannel();
+    }
+
+    private void checkNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        NOTIFICATION_PERMISSION_REQUEST);
+            }
+        }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    "weather_channel",
+                    "Weather Updates",
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription("Notifications about weather updates");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
     }
 
     private void onStartWorkerNow() {
-        androidx.work.OneTimeWorkRequest workRequest =
-                new androidx.work.OneTimeWorkRequest.Builder(WeatherWorker.class)
+        OneTimeWorkRequest workRequest =
+                new OneTimeWorkRequest.Builder(WeatherWorker.class)
                         .build();
         WorkManager.getInstance(this).enqueue(workRequest);
     }
@@ -65,11 +99,10 @@ public class MainActivity extends AppCompatActivity {
     private void onStartWorker() {
         PeriodicWorkRequest workRequest =
                 new PeriodicWorkRequest.Builder(WeatherWorker.class, 15, TimeUnit.MINUTES)
-                        .setFlexTime(30, TimeUnit.SECONDS)
                         .build();
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
                 "WeatherWorker",
-                androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.KEEP,
                 workRequest
         );
     }

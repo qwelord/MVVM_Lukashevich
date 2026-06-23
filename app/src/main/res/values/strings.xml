@@ -2,4 +2,6 @@
     <string name="app_name">mvvm_lukashevich</string>
     <string name="datepicker">9</string>
     <string name="weather_icon">Weather icon</string>
+    <string name="notification_channel_name">Погодные уведомления</string>
+    <string name="notification_channel_description">Уведомления о текущей погоде</string>
 </resources>
